@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iOS Cấu hình - DNS, Chứng chỉ và eSign ký IPA</title>
+    <meta name="description" content="Cài đặt DNS chặn thu hồi chứng chỉ, chứng chỉ CA và ứng dụng eSign để ký file IPA cho iOS.">
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary-color: #007AFF;
+            --secondary-color: #5856D6;
+            --success-color: #34C759;
+            --danger-color: #FF3B30;
+            --warning-color: #FF9500;
+            --purple-color: #AF52DE;
+            --teal-color: #5AC8FA;
+            --dark-color: #1C1C1E;
+            --light-color: #F2F2F7;
+            --gray-color: #8E8E93;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--light-color);
+            color: var(--dark-color);
+            line-height: 1.6;
+            padding-top: 0;
+        }
+        
+        /* Custom Styles */
+        .gradient-bg {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .card-hover {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15) !important;
+        }
+        
+        .badge-pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .loading-shimmer {
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        
+        .step-icon {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            margin: 0 auto 15px;
+        }
+        
+        .file-info-box {
+            background-color: #f8f9fa;
+            border-left: 4px solid var(--primary-color);
+            padding: 15px;
+            border-radius: 0 8px 8px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+        }
+        
+        .alert-custom {
+            border-left: 4px solid;
+            border-radius: 0 8px 8px 0;
+        }
+        
+        .btn-custom {
+            padding: 12px 24px;
+            font-weight: 600;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-custom:hover {
+            transform: translateY(-3px);
+        }
+        
+        .btn-dns {
+            background: linear-gradient(135deg, #FF2D55 0%, #FF375F 100%);
+            border: none;
+            color: white;
+        }
+        
+        .btn-cert {
+            background: linear-gradient(135deg, #32D74B 0%, #30D158 100%);
+            border: none;
+            color: white;
+        }
+        
+        .btn-esign {
+            background: linear-gradient(135deg, var(--purple-color) 0%, #BF5AF2 100%);
+            border: none;
+            color: white;
+        }
+        
+        .nav-link {
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        
+        .nav-link:hover {
+            transform: translateY(-2px);
+        }
+        
+        .accordion-button:not(.collapsed) {
+            background-color: rgba(0, 122, 255, 0.1);
+            color: var(--primary-color);
+        }
+        
+        .footer-links a {
+            text-decoration: none;
+            transition: color 0.3s ease;
+        }
+        
+        .footer-links a:hover {
+            color: white !important;
+        }
+        
+        /* Hero Section */
+        .hero-section {
+            padding: 100px 0;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(0, 122, 255, 0.1) 0%, rgba(88, 86, 214, 0.1) 100%);
+            z-index: -1;
+        }
+        
+        /* Fixed Header */
+        .fixed-header {
+            position: sticky;
+            top: 0;
+            z-index: 1030;
+            backdrop-filter: blur(10px);
+            background-color: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Page Loading Overlay */
+        #pageLoading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        
+        #pageLoading.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+        
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Update Banner */
+        .update-banner {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--warning-color);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(255, 149, 0, 0.3);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: slideIn 0.5s ease-out;
+            max-width: 350px;
+        }
+        
+        .update-banner.hidden {
+            display: none;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* Mobile Adjustments */
+        @media (max-width: 768px) {
+            .hero-section {
+                padding: 60px 0;
+            }
+            
+            .hero-section h1 {
+                font-size: 2rem;
+            }
+            
+            .update-banner {
+                top: 10px;
+                right: 10px;
+                left: 10px;
+                max-width: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Page Loading Overlay -->
+    <div id="pageLoading">
+        <div class="loading-spinner"></div>
+        <h2 class="text-white mt-3">iOS Cấu hình</h2>
+        <p class="text-white mt-2">Đang tải trang...</p>
+    </div>
+
+    <!-- Update Banner -->
+    <div class="update-banner hidden" id="updateBanner">
+        <i class="fas fa-sync-alt fa-spin"></i>
+        <div>
+            <strong>DNS đang được cập nhật</strong>
+            <p class="mb-0" style="font-size: 0.9rem;">Vui lòng chờ trong giây lát...</p>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-light fixed-header">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center" href="#">
+                <i class="fab fa-apple fs-3 me-2 text-primary"></i>
+                <span class="fw-bold fs-4">iOS Cấu hình</span>
+            </a>
+            
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#home">
+                            <i class="fas fa-home me-1"></i> Trang chủ
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#configs">
+                            <i class="fas fa-download me-1"></i> Cấu hình
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#tutorial">
+                            <i class="fas fa-graduation-cap me-1"></i> Hướng dẫn
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#faq">
+                            <i class="far fa-question-circle me-1"></i> FAQ
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="home" class="hero-section">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-lg-6">
+                    <h1 class="display-4 fw-bold mb-3 gradient-text">Cài đặt Cấu hình iOS</h1>
+                    <p class="lead text-muted mb-4">
+                        Tải xuống và cài đặt DNS chặn thu hồi chứng chỉ, chứng chỉ CA và ứng dụng eSign để ký file IPA cho thiết bị iOS.
+                    </p>
+                    <div class="d-flex flex-wrap gap-3">
+                        <a href="#configs" class="btn btn-primary btn-custom">
+                            <i class="fas fa-download me-2"></i> Bắt đầu ngay
+                        </a>
+                        <a href="#tutorial" class="btn btn-outline-primary btn-custom">
+                            <i class="fas fa-play-circle me-2"></i> Xem hướng dẫn
+                        </a>
+                    </div>
+                </div>
+                <div class="col-lg-6 mt-4 mt-lg-0">
+                    <div class="position-relative">
+                        <div class="bg-primary rounded-3 p-4 text-white shadow-lg">
+                            <h5 class="fw-bold mb-3"><i class="fas fa-exclamation-triangle me-2"></i> Thông báo quan trọng</h5>
+                            <p class="mb-0">Ứng dụng eSign dùng để ký file IPA và <strong>yêu cầu chứng chỉ đã cài đặt</strong>. Vui lòng cài chứng chỉ trước khi sử dụng eSign.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Configurations Section -->
+    <section id="configs" class="py-5">
+        <div class="container">
+            <div class="row mb-5">
+                <div class="col-12 text-center">
+                    <h2 class="display-5 fw-bold gradient-text mb-3">Cấu hình có sẵn</h2>
+                    <p class="lead text-muted">Chọn và cài đặt các cấu hình cần thiết cho thiết bị iOS của bạn</p>
+                </div>
+            </div>
+            
+            <div class="row g-4">
+                <!-- DNS Card -->
+                <div class="col-lg-4 col-md-6">
+                    <div class="card h-100 border-0 shadow-lg card-hover">
+                        <div class="card-header bg-danger text-white py-4">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <i class="fas fa-shield-alt fa-2x mb-3"></i>
+                                    <h4 class="card-title mb-1">DNS Chặn Thu Hồi</h4>
+                                    <p class="card-subtitle mb-0 opacity-75">Bảo vệ chứng chỉ không bị vô hiệu</p>
+                                </div>
+                                <span class="badge bg-warning badge-pulse">
+                                    <i class="fas fa-sync-alt fa-spin me-1"></i> Đang cập nhật
+                                </span>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled mb-4">
+                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Chặn máy chủ OCSP Apple</li>
+                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Ngăn thu hồi chứng chỉ</li>
+                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Bảo vệ chứng chỉ đã cài</li>
+                                <li><i class="fas fa-check text-success me-2"></i> Không ảnh hưởng kết nối khác</li>
+                            </ul>
+                            
+                            <div class="file-info-box mb-4">
+                                <strong>Tên file:</strong> signed_gtieniosvn.mobileconfig<br>
+                                <strong>Trạng thái:</strong> <span id="dnsStatusText" class="text-warning">Đang cập nhật...</span>
+                            </div>
+                            
+                            <button class="btn btn-dns w-100 btn-custom" id="installDNSBtn">
+                                <span id="dnsBtnText"><i class="fas fa-download me-2"></i> Cài đặt DNS</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Certificate Card -->
+                <div class="col-lg-4 col-md-6">
+                    <div class="card h-100 border-0 shadow-lg card-hover">
+                        <div class="card-header bg-success text-white py-4">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <i class="fas fa-certificate fa-2x mb-3"></i>
+                                    <h4 class="card-title mb-1">Chứng chỉ CA <span class="badge bg-warning">BẮT BUỘC</span></h4>
+                                    <p class="card-subtitle mb-0 opacity-75">China Academy of Railway Sciences</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled mb-4">
+                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Chứng chỉ gốc chính thức</li>
+                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Dùng để ký ứng dụng IPA</li>
+                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Bắt buộc để cài eSign</li>
+                                <li><i class="fas fa-check text-success me-2"></i> Chữ ký số hợp lệ</li>
+                            </ul>
+                            
+                            <div class="file-info-box mb-4">
+                                <strong>Tên file:</strong> China_Academy_of_Railway_Sciences.zip<br>
+                                <strong>Trạng thái:</strong> <span class="text-success">Sẵn sàng</span><br>
+                                <strong>Yêu cầu:</strong> Cài trước eSign
+                            </div>
+                            
+                            <button class="btn btn-cert w-100 btn-custom mb-3" id="installCertBtn">
+                                <span id="certBtnText"><i class="fas fa-download me-2"></i> Tải chứng chỉ</span>
+                            </button>
+                            
+                            <a href="#" class="text-decoration-none d-block text-center" id="checkCertGuide">
+                                <i class="fas fa-book me-1"></i> Hướng dẫn kiểm tra chứng chỉ
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- eSign Card -->
+                <div class="col-lg-4 col-md-6">
+                    <div class="card h-100 border-0 shadow-lg card-hover">
+                        <div class="card-header bg-purple text-white py-4" style="background: linear-gradient(135deg, var(--purple-color) 0%, #BF5AF2 100%)">
+                            <div>
+                                <i class="fas fa-signature fa-2x mb-3"></i>
+                                <h4 class="card-title mb-1">eSign - Ký file IPA</h4>
+                                <p class="card-subtitle mb-0 opacity-75">Ứng dụng ký file .IPA cho iOS</p>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled mb-4">
+                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Ký file IPA với chứng chỉ</li>
+                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Cài ứng dụng chưa ký lên iOS</li>
+                                <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Yêu cầu chứng chỉ hợp lệ</li>
+                                <li><i class="fas fa-check text-success me-2"></i> Hỗ trợ iOS 13+</li>
+                            </ul>
+                            
+                            <div class="file-info-box mb-4">
+                                <strong>Ứng dụng:</strong> eSign for iOS<br>
+                                <strong>Link:</strong> https://i.codevn.net/app.php?id=m9882pwz<br>
+                                <strong>Yêu cầu:</strong> <span class="text-danger">Đã cài chứng chỉ</span>
+                            </div>
+                            
+                            <button class="btn btn-esign w-100 btn-custom mb-3" id="installEsignBtn">
+                                <span id="esignBtnText"><i class="fas fa-download me-2"></i> Tải eSign</span>
+                            </button>
+                            
+                            <a href="#" class="text-decoration-none d-block text-center" id="esignGuide">
+                                <i class="fas fa-question-circle me-1"></i> Hướng dẫn sử dụng eSign
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tutorial Section -->
+    <section id="tutorial" class="py-5 bg-light">
+        <div class="container">
+            <div class="row mb-5">
+                <div class="col-12 text-center">
+                    <h2 class="display-5 fw-bold gradient-text mb-3">Hướng dẫn cài đặt</h2>
+                    <p class="lead text-muted">Làm theo từng bước để cài đặt thành công</p>
+                </div>
+            </div>
+            
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-3">
+                    <div class="text-center p-4">
+                        <div class="step-icon bg-primary text-white mx-auto mb-4">
+                            <i class="fas fa-certificate"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">1. Cài chứng chỉ</h4>
+                        <p class="text-muted">Tải và cài đặt chứng chỉ CA vào thiết bị iOS. Đây là bước bắt buộc trước khi sử dụng eSign.</p>
+                    </div>
+                </div>
+                
+                <div class="col-md-6 col-lg-3">
+                    <div class="text-center p-4">
+                        <div class="step-icon bg-danger text-white mx-auto mb-4">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">2. Cài DNS (tùy chọn)</h4>
+                        <p class="text-muted">Cài DNS chặn thu hồi để bảo vệ chứng chỉ không bị Apple vô hiệu hóa.</p>
+                    </div>
+                </div>
+                
+                <div class="col-md-6 col-lg-3">
+                    <div class="text-center p-4">
+                        <div class="step-icon bg-purple text-white mx-auto mb-4" style="background: linear-gradient(135deg, var(--purple-color) 0%, #BF5AF2 100%)">
+                            <i class="fas fa-download"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">3. Tải eSign</h4>
+                        <p class="text-muted">Tải ứng dụng eSign về thiết bị. Ứng dụng này dùng để ký file IPA với chứng chỉ đã cài.</p>
+                    </div>
+                </div>
+                
+                <div class="col-md-6 col-lg-3">
+                    <div class="text-center p-4">
+                        <div class="step-icon bg-success text-white mx-auto mb-4">
+                            <i class="fas fa-mobile-alt"></i>
+                        </div>
+                        <h4 class="fw-bold mb-3">4. Ký và cài IPA</h4>
+                        <p class="text-muted">Sử dụng eSign để ký file .IPA với chứng chỉ, sau đó cài đặt ứng dụng đã ký lên iOS.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row mt-5">
+                <div class="col-12">
+                    <div class="alert alert-custom alert-warning border-warning">
+                        <h5 class="alert-heading"><i class="fas fa-info-circle me-2"></i> Lưu ý quan trọng</h5>
+                        <p class="mb-0">eSign là ứng dụng dùng để ký file IPA, không phải ứng dụng để sử dụng trực tiếp. Bạn cần có file .IPA cần ký, sau đó dùng eSign để ký với chứng chỉ đã cài đặt.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section id="faq" class="py-5">
+        <div class="container">
+            <div class="row mb-5">
+                <div class="col-12 text-center">
+                    <h2 class="display-5 fw-bold gradient-text mb-3">Câu hỏi thường gặp</h2>
+                    <p class="lead text-muted">Tìm câu trả lời cho các thắc mắc phổ biến</p>
+                </div>
+            </div>
+            
+            <div class="row justify-content-center">
+                <div class="col-lg-10">
+                    <div class="accordion" id="faqAccordion">
+                        <!-- FAQ Item 1 -->
+                        <div class="accordion-item border-0 shadow-sm mb-3">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                                    <i class="fas fa-question-circle text-primary me-2"></i>
+                                    eSign là ứng dụng gì và dùng để làm gì?
+                                </button>
+                            </h2>
+                            <div id="faq1" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                <div class="accordion-body">
+                                    <p><strong>eSign là ứng dụng ký file IPA cho iOS</strong>. Nó cho phép bạn:</p>
+                                    <ul>
+                                        <li>Ký file .IPA (iOS App Package) với chứng chỉ đã cài đặt</li>
+                                        <li>Cài đặt ứng dụng đã ký lên thiết bị iOS</li>
+                                        <li>Quản lý chứng chỉ và chữ ký ứng dụng</li>
+                                        <li>Kiểm tra tính hợp lệ của file IPA</li>
+                                    </ul>
+                                    <p class="mb-0">eSign KHÔNG phải là ứng dụng để sử dụng trực tiếp, mà là công cụ để ký và cài đặt các ứng dụng iOS khác.</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- FAQ Item 2 -->
+                        <div class="accordion-item border-0 shadow-sm mb-3">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                                    <i class="fas fa-question-circle text-primary me-2"></i>
+                                    Tại sao cần chứng chỉ để sử dụng eSign?
+                                </button>
+                            </h2>
+                            <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                <div class="accordion-body">
+                                    <p>Theo chính sách của Apple:</p>
+                                    <ul>
+                                        <li>Tất cả ứng dụng iOS phải được ký bằng chứng chỉ hợp lệ</li>
+                                        <li>Chứng chỉ xác thực nhà phát triển ứng dụng</li>
+                                        <li>Không có chứng chỉ, iOS sẽ từ chối cài đặt ứng dụng</li>
+                                        <li>eSign cần chứng chỉ để ký các file IPA khác</li>
+                                    </ul>
+                                    <p class="mb-0">Chứng chỉ CA từ China Academy of Railway Sciences cung cấp chữ ký hợp lệ để ký ứng dụng.</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- FAQ Item 3 -->
+                        <div class="accordion-item border-0 shadow-sm mb-3">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                                    <i class="fas fa-question-circle text-primary me-2"></i>
+                                    Làm sao để kiểm tra chứng chỉ đã cài đặt?
+                                </button>
+                            </h2>
+                            <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                <div class="accordion-body">
+                                    <p>Để kiểm tra chứng chỉ đã cài đặt trên iOS:</p>
+                                    <ol>
+                                        <li>Mở <strong>Cài đặt</strong> trên thiết bị iOS</li>
+                                        <li>Vào <strong>Chung → VPN & Quản lý thiết bị</strong></li>
+                                        <li>Tìm chứng chỉ <strong>"China Academy of Railway Sciences"</strong></li>
+                                        <li>Nhấn vào để xem chi tiết</li>
+                                        <li>Đảm bảo trạng thái là <strong>"Đã tin cậy"</strong></li>
+                                    </ol>
+                                    <p class="mb-0">Nếu chưa tin cậy, nhấn vào chứng chỉ và bật <strong>"Tin cậy chứng chỉ này"</strong>.</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- FAQ Item 4 -->
+                        <div class="accordion-item border-0 shadow-sm mb-3">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">
+                                    <i class="fas fa-question-circle text-primary me-2"></i>
+                                    Tôi cần làm gì sau khi cài eSign?
+                                </button>
+                            </h2>
+                            <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                <div class="accordion-body">
+                                    <p>Sau khi cài đặt eSign, bạn cần:</p>
+                                    <ol>
+                                        <li><strong>Tìm file .IPA cần ký</strong> (ứng dụng bạn muốn cài)</li>
+                                        <li><strong>Mở eSign</strong> trên thiết bị iOS</li>
+                                        <li><strong>Chọn file .IPA</strong> từ bộ nhớ thiết bị</li>
+                                        <li><strong>Chọn chứng chỉ</strong> đã cài đặt để ký</li>
+                                        <li><strong>Ký file IPA</strong> bằng eSign</li>
+                                        <li><strong>Cài đặt ứng dụng đã ký</strong> lên iOS</li>
+                                    </ol>
+                                    <p class="mb-0">Lưu ý: Ứng dụng đã ký có thời hạn 7 ngày (chứng chỉ miễn phí) hoặc 1 năm (chứng chỉ trả phí).</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- FAQ Item 5 -->
+                        <div class="accordion-item border-0 shadow-sm">
+                            <h2 class="accordion-header">
+                                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5">
+                                    <i class="fas fa-question-circle text-primary me-2"></i>
+                                    Ứng dụng hết hạn sau 7 ngày thì phải làm sao?
+                                </button>
+                            </h2>
+                            <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                                <div class="accordion-body">
+                                    <p>Với chứng chỉ miễn phí, ứng dụng hết hạn sau 7 ngày. Cách xử lý:</p>
+                                    <ul>
+                                        <li><strong>Ký lại ứng dụng</strong> với cùng chứng chỉ</li>
+                                        <li><strong>Cài đặt lại</strong> ứng dụng đã ký lại</li>
+                                        <li><strong>Sử dụng DNS chặn thu hồi</strong> để kéo dài thời gian sử dụng</li>
+                                        <li><strong>Cân nhắc chứng chỉ trả phí</strong> ($99/năm) để có thời hạn 1 năm</li>
+                                        <li><strong>Sử dụng TrollStore</strong> (nếu thiết bị hỗ trợ) để cài ứng dụng không cần resign</li>
+                                    </ul>
+                                    <p class="mb-0">DNS chặn thu hồi giúp ngăn Apple kiểm tra và thu hồi chứng chỉ, có thể kéo dài thời gian sử dụng ứng dụng.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white py-5">
+        <div class="container">
+            <div class="row">
+                <div class="col-lg-4 mb-4 mb-lg-0">
+                    <h4 class="fw-bold mb-4">iOS Cấu hình</h4>
+                    <p class="text-white-50">Trang web cung cấp cấu hình DNS, chứng chỉ và ứng dụng eSign để ký file IPA cho thiết bị iOS.</p>
+                    <div class="d-flex gap-3 mt-4">
+                        <a href="#" class="text-white-50"><i class="fab fa-github fa-lg"></i></a>
+                        <a href="#" class="text-white-50"><i class="fab fa-telegram fa-lg"></i></a>
+                        <a href="#" class="text-white-50"><i class="fab fa-discord fa-lg"></i></a>
+                    </div>
+                </div>
+                
+                <div class="col-lg-4 mb-4 mb-lg-0">
+                    <h4 class="fw-bold mb-4">Liên kết nhanh</h4>
+                    <div class="footer-links">
+                        <a href="#home" class="d-block text-white-50 mb-2">Trang chủ</a>
+                        <a href="#configs" class="d-block text-white-50 mb-2">Cấu hình</a>
+                        <a href="#tutorial" class="d-block text-white-50 mb-2">Hướng dẫn</a>
+                        <a href="#faq" class="d-block text-white-50">Câu hỏi thường gặp</a>
+                    </div>
+                </div>
+                
+                <div class="col-lg-4">
+                    <h4 class="fw-bold mb-4">Liên kết tải</h4>
+                    <div class="footer-links">
+                        <a href="#" class="d-block text-white-50 mb-2" id="footerDNS">DNS Chặn Thu Hồi</a>
+                        <a href="#" class="d-block text-white-50 mb-2" id="footerCert">Chứng chỉ CA</a>
+                        <a href="#" class="d-block text-white-50" id="footerEsign">eSign - Ký file IPA</a>
+                    </div>
+                </div>
+            </div>
+            
+            <hr class="my-5 border-white-50">
+            
+            <div class="row">
+                <div class="col-12 text-center">
+                    <p class="text-white-50 mb-0">
+                        &copy; 2023 iOS Cấu hình. Trang web này chỉ phục vụ mục đích hướng dẫn cài đặt.
+                    </p>
+                    <p class="text-white-50 mt-2">
+                        Cung cấp bởi <strong>gtienios.vn</strong> | eSign: https://i.codevn.net/app.php?id=m9882pwz
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Link URLs (hidden) -->
+    <div style="display: none;" id="urls">
+        <span id="dnsUrl">https://raw.githubusercontent.com/gtieniosvn/gtienios.vn/refs/heads/main/signed_gtieniosvn.mobileconfig?token=GHSAT0AAAAAADUM5PEK6VOMECE2QC3U4BV42L7F4EA</span>
+        <span id="certUrl">https://raw.githubusercontent.com/gtieniosvn/gtienios.vn/refs/heads/main/China_Academy_of_Railway_Sciences.zip?token=GHSAT0AAAAAADUM5PEKS5I2XXMFPDTKTNJK2L7GBWQ</span>
+        <span id="esignUrl">https://i.codevn.net/app.php?id=m9882pwz</span>
+    </div>
+
+    <!-- Bootstrap JS Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // URLs
+        const dnsUrl = document.getElementById('dnsUrl').textContent;
+        const certUrl = document.getElementById('certUrl').textContent;
+        const esignUrl = document.getElementById('esignUrl').textContent;
+        
+        // Page loading
+        const pageLoading = document.getElementById('pageLoading');
+        
+        // Hide loading screen after page loads
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                pageLoading.classList.add('hidden');
+                
+                // Show update banner after loading
+                setTimeout(() => {
+                    showUpdateBanner();
+                }, 500);
+            }, 1500);
+        });
+        
+        // Update banner functions
+        function showUpdateBanner() {
+            const updateBanner = document.getElementById('updateBanner');
+            updateBanner.classList.remove('hidden');
+            
+            // Auto hide after 10 seconds
+            setTimeout(() => {
+                hideUpdateBanner();
+            }, 10000);
+        }
+        
+        function hideUpdateBanner() {
+            const updateBanner = document.getElementById('updateBanner');
+            updateBanner.classList.add('hidden');
+        }
+        
+        // Install Certificate button
+        document.getElementById('installCertBtn').addEventListener('click', function() {
+            const btn = this;
+            const btnText = document.getElementById('certBtnText');
+            const originalText = btnText.innerHTML;
+            
+            // Show loading
+            btn.disabled = true;
+            btn.classList.add('loading-shimmer');
+            btnText.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Đang tải...';
+            
+            // Open link after delay
+            setTimeout(() => {
+                window.open(certUrl, '_blank');
+                
+                // Show installation guide
+                setTimeout(() => {
+                    alert('HƯỚNG DẪN CÀI CHỨNG CHỈ:\n\n' +
+                          '1. Tải file ZIP về thiết bị\n' +
+                          '2. Giải nén file ZIP (dùng ứng dụng Files)\n' +
+                          '3. Mở file .cer hoặc .mobileconfig\n' +
+                          '4. Làm theo hướng dẫn trên màn hình\n' +
+                          '5. Vào Cài đặt → Chung → VPN & Quản lý thiết bị\n' +
+                          '6. Tìm chứng chỉ và bật "Tin cậy"\n' +
+                          '7. Khởi động lại thiết bị');
+                    
+                    // Restore button
+                    btn.disabled = false;
+                    btn.classList.remove('loading-shimmer');
+                    btnText.innerHTML = originalText;
+                }, 1000);
+            }, 1500);
+        });
+        
+        // Check certificate guide
+        document.getElementById('checkCertGuide').addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            alert('KIỂM TRA CHỨNG CHỈ ĐÃ CÀI:\n\n' +
+                  '1. Mở Cài đặt trên iOS\n' +
+                  '2. Vào Chung → VPN & Quản lý thiết bị\n' +
+                  '3. Tìm "China Academy of Railway Sciences"\n' +
+                  '4. Nhấn vào để xem chi tiết\n' +
+                  '5. Đảm bảo trạng thái là "Đã tin cậy"\n' +
+                  '6. Nếu chưa, nhấn vào và bật "Tin cậy"');
+        });
+        
+        // Install DNS button
+        document.getElementById('installDNSBtn').addEventListener('click', function() {
+            const btn = this;
+            const btnText = document.getElementById('dnsBtnText');
+            const originalText = btnText.innerHTML;
+            
+            // Show loading
+            btn.disabled = true;
+            btn.classList.add('loading-shimmer');
+            btnText.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Đang tải...';
+            
+            // Show update banner
+            showUpdateBanner();
+            
+            // Open link after delay
+            setTimeout(() => {
+                window.open(dnsUrl, '_blank');
+                
+                // Show installation guide
+                setTimeout(() => {
+                    alert('HƯỚNG DẪN CÀI DNS:\n\n' +
+                          '1. Mở ứng dụng Cài đặt trên iOS\n' +
+                          '2. Tìm "Hồ sơ đã được tải xuống"\n' +
+                          '3. Nhấn "Cài đặt" góc trên bên phải\n' +
+                          '4. Nhập mã PIN nếu được yêu cầu\n' +
+                          '5. Nhấn "Cài đặt" lần nữa để xác nhận\n' +
+                          '6. DNS sẽ bảo vệ chứng chỉ khỏi bị thu hồi');
+                    
+                    // Restore button
+                    btn.disabled = false;
+                    btn.classList.remove('loading-shimmer');
+                    btnText.innerHTML = originalText;
+                    
+                    // Hide update banner
+                    hideUpdateBanner();
+                }, 1000);
+            }, 1500);
+        });
+        
+        // Install eSign button
+        document.getElementById('installEsignBtn').addEventListener('click', function() {
+            const btn = this;
+            const btnText = document.getElementById('esignBtnText');
+            const originalText = btnText.innerHTML;
+            
+            // Show confirmation dialog
+            const hasCert = confirm('⚠️ ESIGN - ỨNG DỤNG KÝ FILE IPA\n\n' +
+                                   'eSign là ứng dụng dùng để ký file .IPA với chứng chỉ.\n\n' +
+                                   'Yêu cầu:\n' +
+                                   '• Đã cài đặt chứng chỉ CA\n' +
+                                   '• Có file .IPA cần ký\n' +
+                                   '• Hiểu về quy trình ký IPA\n\n' +
+                                   'Bạn đã cài chứng chỉ chưa?');
+            
+            if (!hasCert) {
+                alert('Vui lòng cài đặt chứng chỉ trước:\n\n' +
+                      '1. Nhấn vào nút "Tải chứng chỉ" trên thẻ màu xanh\n' +
+                      '2. Cài đặt và tin cậy chứng chỉ\n' +
+                      '3. Quay lại tải eSign sau');
+                return;
+            }
+            
+            // Continue with download
+            btn.disabled = true;
+            btn.classList.add('loading-shimmer');
+            btnText.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Đang tải...';
+            
+            // Open link after delay
+            setTimeout(() => {
+                window.open(esignUrl, '_blank');
+                
+                // Show installation guide
+                setTimeout(() => {
+                    alert('✅ ESIGN ĐÃ ĐƯỢC TẢI\n\n' +
+                          'Cách sử dụng eSign:\n\n' +
+                          '1. Tìm file .IPA cần ký\n' +
+                          '2. Mở eSign trên iOS\n' +
+                          '3. Chọn file .IPA cần ký\n' +
+                          '4. Chọn chứng chỉ đã cài\n' +
+                          '5. Nhấn "Ký" để ký ứng dụng\n' +
+                          '6. Cài đặt ứng dụng đã ký\n\n' +
+                          'Lưu ý: Ứng dụng hết hạn sau 7 ngày.');
+                    
+                    // Restore button
+                    btn.disabled = false;
+                    btn.classList.remove('loading-shimmer');
+                    btnText.innerHTML = originalText;
+                }, 1000);
+            }, 1500);
+        });
+        
+        // eSign guide
+        document.getElementById('esignGuide').addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            alert('📋 HƯỚNG DẪN SỬ DỤNG ESIGN\n\n' +
+                  'Bước 1: Chuẩn bị\n' +
+                  '• File .IPA cần ký\n' +
+                  '• Chứng chỉ đã cài và tin cậy\n' +
+                  '• Ứng dụng eSign đã cài\n\n' +
+                  'Bước 2: Ký file IPA\n' +
+                  '1. Mở eSign trên iOS\n' +
+                  '2. Chọn "Ký file IPA"\n' +
+                  '3. Chọn file .IPA từ bộ nhớ\n' +
+                  '4. Chọn chứng chỉ để ký\n' +
+                  '5. Nhấn "Bắt đầu ký"\n\n' +
+                  'Bước 3: Cài đặt\n' +
+                  '1. Sau khi ký xong, eSign sẽ tạo file đã ký\n' +
+                  '2. Chọn "Cài đặt ứng dụng"\n' +
+                  '3. Làm theo hướng dẫn để cài\n' +
+                  '4. Vào Cài đặt → Tin cậy ứng dụng\n\n' +
+                  'Thời hạn: 7 ngày (cần ký lại sau 7 ngày).');
+        });
+        
+        // Footer links
+        document.getElementById('footerDNS').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('Link DNS: ' + dnsUrl);
+        });
+        
+        document.getElementById('footerCert').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('Link chứng chỉ: ' + certUrl);
+        });
+        
+        document.getElementById('footerEsign').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('Link eSign: ' + esignUrl);
+        });
+        
+        // Smooth scrolling for navigation links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                const targetId = this.getAttribute('href');
+                if (targetId === '#') return;
+                
+                const targetElement = document.querySelector(targetId);
+                if (targetElement) {
+                    window.scrollTo({
+                        top: targetElement.offsetTop - 80,
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+        
+        // Auto-hide navbar on scroll
+        let lastScrollTop = 0;
+        const navbar = document.querySelector('.fixed-header');
+        
+        window.addEventListener('scroll', function() {
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+            
+            if (scrollTop > lastScrollTop && scrollTop > 100) {
+                // Scroll down
+                navbar.style.transform = 'translateY(-100%)';
+                navbar.style.transition = 'transform 0.3s ease';
+            } else {
+                // Scroll up
+                navbar.style.transform = 'translateY(0)';
+            }
+            
+            lastScrollTop = scrollTop;
+        });
+    </script>
+</body>
+</html>
